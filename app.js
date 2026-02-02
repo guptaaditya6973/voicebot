@@ -109,94 +109,31 @@ if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
 }
 
 // =====================
-// GEMINI API CALL
+// GEMINI API CALL (via backend proxy)
 // =====================
 async function getAIResponse(userText) {
     try {
-        const API_KEY = window.GEMINI_API_KEY;
-        
-        if (!API_KEY || API_KEY === "YOUR_GEMINI_API_KEY_HERE") {
-            throw new Error("Please add your Gemini API key in config.js");
-        }
+        console.log("Calling backend API...");
 
-        const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${API_KEY}`;
-
-        console.log("Calling Gemini API...");
-
-        const response = await fetch(API_URL, {
+        const response = await fetch('/api/chat', {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
             },
             body: JSON.stringify({
-                systemInstruction: {
-                    parts: [{
-                        text: `${SYSTEM_PROMPT}\n\nIMPORTANT: You ARE Aditya Gupta. Answer as yourself in first person. Never say "Aditya would say" or refer to yourself in third person. Keep answers natural, conversational, and under 100 words for voice output.`
-                    }]
-                },
-                contents: [{
-                    parts: [{
-                        text: userText
-                    }]
-                }],
-                generationConfig: {
-                    temperature: 0.7,
-                    maxOutputTokens: 2000,
-                }
+                message: userText,
+                systemPrompt: `${SYSTEM_PROMPT}\n\nIMPORTANT: You ARE Aditya Gupta. Answer as yourself in first person. Never say "Aditya would say" or refer to yourself in third person. Keep answers natural, conversational, and under 100 words for voice output.`
             })
         });
 
-        console.log("Response status:", response.status);
-
         if (!response.ok) {
             const errorData = await response.json();
-            console.error("Gemini API Error Details:", errorData);
-            
-            // More specific error messages
-            if (response.status === 400) {
-                throw new Error("Invalid API key or request format");
-            } else if (response.status === 403) {
-                throw new Error("API key doesn't have permission. Enable Gemini API in Google Cloud Console");
-            } else if (response.status === 429) {
-                throw new Error("Rate limit exceeded. Please wait a moment");
-            }
-            
-            throw new Error(`API request failed: ${response.status} - ${errorData.error?.message || 'Unknown error'}`);
+            console.error("Backend API Error:", errorData);
+            throw new Error(errorData.error || 'Backend API request failed');
         }
 
         const data = await response.json();
-        console.log("API Response:", data);
-        console.log("Candidates:", data.candidates);
-        
-        if (!data.candidates || data.candidates.length === 0) {
-            console.error("No candidates in response:", data);
-            throw new Error("Invalid response from Gemini API");
-        }
-
-        const candidate = data.candidates[0];
-        console.log("Candidate:", candidate);
-        
-        // Check if response was blocked or truncated
-        if (candidate.finishReason === "SAFETY" || candidate.finishReason === "RECITATION") {
-            return "I'd prefer not to answer that. Please ask something else.";
-        }
-        
-        if (!candidate.content || !candidate.content.parts || candidate.content.parts.length === 0) {
-            console.error("Unexpected response structure:", data);
-            console.error("Candidate structure:", JSON.stringify(candidate, null, 2));
-            
-            // If MAX_TOKENS, the response is incomplete
-            if (candidate.finishReason === "MAX_TOKENS") {
-                return "Sorry, my response was too long. Can you ask a more specific question?";
-            }
-            
-            throw new Error("Invalid response format from Gemini API");
-        }
-
-        const aiText = candidate.content.parts[0].text.trim();
-        
-        // Clean up any AI-like phrases
-        return aiText.replace(/^(Assistant:|AI:|Bot:)/i, '').trim();
+        return data.response;
 
     } catch (error) {
         console.error("AI Error:", error);
