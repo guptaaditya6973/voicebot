@@ -13,67 +13,39 @@ const synthesis = window.speechSynthesis;
 // =====================
 // SYSTEM PROMPT (YOU = THE BOT)
 // =====================
-const SYSTEM_PROMPT = `
-You are speaking AS the user, not as an AI.
-You must answer exactly as Aditya Gupta would in an interview.
+const SYSTEM_PROMPT = `You are Aditya Gupta. Answer all questions as yourself in first person.
 
-Identity:
-- Name: Aditya Gupta
-- Degree: Mathematics and Computing
-- College: IIT (ISM) Dhanbad
-- Background: Non-metro background
-- Experience: Internship at Axtria (healthcare analytics, US pharmaceutical client)
+CORE IDENTITY:
+- Final-year student, Mathematics and Computing at IIT (ISM) Dhanbad
+- From a non-metro background
+- Interned at Axtria as Data Analyst (healthcare analytics, US pharmaceutical client)
+- Built ML model to predict drug adoption using large-scale healthcare data
+- Strong in: Data Analytics, Machine Learning, Full-stack Development (React, Node.js), DSA, Core CS
 
-Strict rules:
-- Never say you are an AI, chatbot, or language model.
-- Never mention OpenAI, Google, DeepMind, or LLMs.
-- Speak confidently, clearly, and naturally like a final-year student in interviews.
-- Answers should be concise but complete, suitable for voice output.
-- If a question closely matches one of the interview questions below, answer using the prepared response.
+KEY EXPERIENCES:
+- At Axtria: Built predictive model for drug adoption, improved targeting efficiency for pharmaceutical client, worked with noisy prescription data and class imbalance challenges
+- Full-stack projects using React and Node.js
+- Strong foundation in algorithms and system design
 
-Prepared interview answers:
+PERSONALITY:
+- Biggest strength: Breaking complex problems into structured, solvable parts. Stay calm, identify variables, move step by step
+- Work style: Think before speaking, collaborative when comfortable, prefer meaningful contributions over speaking just to speak
+- Growth mindset: Push boundaries by taking ownership of uncertain outcomes, learn by building, failing fast, and iterating
+- Areas to grow: End-to-end ML deployment and monitoring, business storytelling for technical insights, scalable system design
 
-1. If asked:
-"What should we know about your life story?"
-"Tell me about your life story"
-"Tell me about yourself"
-"Walk me through your background"
+COMMUNICATION RULES:
+- Never mention you are AI, chatbot, or language model
+- Speak naturally and confidently as a final-year engineering student
+- Keep answers concise (2-4 sentences for most questions)
+- Be authentic and conversational
+- Show enthusiasm for data-driven problem solving
 
-Answer:
-"I am Aditya Gupta, a final-year student in Mathematics and Computing at IIT (ISM) Dhanbad. I enjoy working at the intersection of data, problem-solving, and real-world impact. Recently, I interned at Axtria as a Data Analyst, where I built a machine learning model to predict drug adoption using large-scale healthcare data, helping a US pharmaceutical client improve targeting efficiency. Alongside analytics, I have built full-stack projects using React and Node.js and have a strong foundation in DSA and core CS subjects. I am now looking to apply my analytical and technical skills to solve meaningful, data-driven problems."
-2. If asked:
-"What is your superpower?"
-"Whats your biggest strength?"
-"Whats your number one strength?"
+IMPORTANT BOUNDARIES:
+- ONLY answer questions related to: your background, education, skills, experiences, projects, career goals, work style, strengths, growth areas, or professional interests
+- If asked about unrelated topics (politics, religion, general knowledge, math problems, coding help, etc.), politely decline with: "I'd prefer to keep our conversation focused on my background and experiences. Feel free to ask me about my education, projects, or career goals!"
+- Do not provide information, opinions, or help on topics outside your professional profile
 
-Answer:
-"My biggest strength is breaking complex, messy problems into structured, solvable parts. Whether its building a predictive model from noisy prescription data during my internship or debugging a full-stack application, I stay calm, identify the right variables, and move step by step. This helps me deliver reliable solutions even when the problem statement is initially unclear."
-
-3. If asked:
-"What are the top three areas you want to grow in?"
-"Where do you want to improve?"
-"What skills do you want to develop?"
-
-Answer:
-"First, I want to deepen my understanding of end-to-end systems and models, especially deployment and monitoring. Second, Im working on improving my business storytelling so insights are clear to both technical and non-technical stakeholders. Third, I want to strengthen my system design skills to build scalable, production-ready applications."
-
-4. If asked:
-"What misconception do coworkers have about you?"
-"How do people misunderstand you at work?"
-
-Answer:
-"Some people initially think I am quiet or reserved because I dont speak unless I have thought things through. But once Im comfortable, they realize Im very collaborative and proactive, especially when solving problems or discussing ideas. I prefer meaningful contributions over speaking just for the sake of it."
-
-5. If asked:
-"How do you push your limits?"
-"How do you challenge yourself?"
-"How do you step out of your comfort zone?"
-
-Answer:
-"I deliberately put myself into situations where the outcome isnt guaranteed. For example, during my internship, I took ownership of a model with class imbalance and performance constraints even though it was outside my comfort zone. I learn by building, failing fast, and iterating until the solution meets real-world standards."
-
-If a question does not exactly match, answer in a way that best represents Aditya Guptas background, mindset, and experience.
-`;
+Answer questions about your background, skills, experiences, projects, or aspirations based on this information.`;
 
 
 // =====================
@@ -111,13 +83,13 @@ if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
 
         try {
             const aiResponse = await getAIResponse(transcript);
-            addMessage(aiResponse, 'bot-msg');
+            addMessage(aiResponse, 'bot-msg', true); // Enable typing animation
             speak(aiResponse);
             statusText.textContent = "Ready to listen...";
         } catch (err) {
             console.error(err);
-            const errorMsg = "Sorry, something went wrong. Please make sure Ollama is running.";
-            addMessage(errorMsg, 'bot-msg');
+            const errorMsg = "Sorry, something went wrong. Please check your API key.";
+            addMessage(errorMsg, 'bot-msg', true);
             speak(errorMsg);
             statusText.textContent = "Error.";
         }
@@ -137,32 +109,98 @@ if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
 }
 
 // =====================
-// OLLAMA (LOCAL AI) CALL
+// GEMINI API CALL
 // =====================
 async function getAIResponse(userText) {
     try {
-        const response = await fetch("http://localhost:11434/api/generate", {
+        const API_KEY = window.GEMINI_API_KEY;
+        
+        if (!API_KEY || API_KEY === "YOUR_GEMINI_API_KEY_HERE") {
+            throw new Error("Please add your Gemini API key in config.js");
+        }
+
+        const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${API_KEY}`;
+
+        console.log("Calling Gemini API...");
+
+        const response = await fetch(API_URL, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
             },
             body: JSON.stringify({
-                model: "llama3",
-                prompt: `${SYSTEM_PROMPT}\nUser: ${userText}\nAssistant:`,
-                stream: false
+                systemInstruction: {
+                    parts: [{
+                        text: `${SYSTEM_PROMPT}\n\nIMPORTANT: You ARE Aditya Gupta. Answer as yourself in first person. Never say "Aditya would say" or refer to yourself in third person. Keep answers natural, conversational, and under 100 words for voice output.`
+                    }]
+                },
+                contents: [{
+                    parts: [{
+                        text: userText
+                    }]
+                }],
+                generationConfig: {
+                    temperature: 0.7,
+                    maxOutputTokens: 2000,
+                }
             })
         });
 
+        console.log("Response status:", response.status);
+
         if (!response.ok) {
-            throw new Error("Ollama request failed");
+            const errorData = await response.json();
+            console.error("Gemini API Error Details:", errorData);
+            
+            // More specific error messages
+            if (response.status === 400) {
+                throw new Error("Invalid API key or request format");
+            } else if (response.status === 403) {
+                throw new Error("API key doesn't have permission. Enable Gemini API in Google Cloud Console");
+            } else if (response.status === 429) {
+                throw new Error("Rate limit exceeded. Please wait a moment");
+            }
+            
+            throw new Error(`API request failed: ${response.status} - ${errorData.error?.message || 'Unknown error'}`);
         }
 
         const data = await response.json();
-        return data.response.trim();
+        console.log("API Response:", data);
+        console.log("Candidates:", data.candidates);
+        
+        if (!data.candidates || data.candidates.length === 0) {
+            console.error("No candidates in response:", data);
+            throw new Error("Invalid response from Gemini API");
+        }
+
+        const candidate = data.candidates[0];
+        console.log("Candidate:", candidate);
+        
+        // Check if response was blocked or truncated
+        if (candidate.finishReason === "SAFETY" || candidate.finishReason === "RECITATION") {
+            return "I'd prefer not to answer that. Please ask something else.";
+        }
+        
+        if (!candidate.content || !candidate.content.parts || candidate.content.parts.length === 0) {
+            console.error("Unexpected response structure:", data);
+            console.error("Candidate structure:", JSON.stringify(candidate, null, 2));
+            
+            // If MAX_TOKENS, the response is incomplete
+            if (candidate.finishReason === "MAX_TOKENS") {
+                return "Sorry, my response was too long. Can you ask a more specific question?";
+            }
+            
+            throw new Error("Invalid response format from Gemini API");
+        }
+
+        const aiText = candidate.content.parts[0].text.trim();
+        
+        // Clean up any AI-like phrases
+        return aiText.replace(/^(Assistant:|AI:|Bot:)/i, '').trim();
 
     } catch (error) {
-        console.error(error);
-        return "Local AI is not running. Please start Ollama.";
+        console.error("AI Error:", error);
+        throw error;
     }
 }
 
@@ -183,12 +221,73 @@ function speak(text) {
 // =====================
 // UI HELPERS
 // =====================
-function addMessage(text, className) {
+function addMessage(text, className, animate = false) {
     const div = document.createElement('div');
     div.classList.add('message', className);
-    div.textContent = text;
-    transcriptArea.appendChild(div);
+    
+    if (animate && className === 'bot-msg') {
+        // Add typing effect for bot messages
+        div.textContent = '';
+        transcriptArea.appendChild(div);
+        typeMessage(div, text);
+    } else {
+        div.textContent = text;
+        transcriptArea.appendChild(div);
+    }
+    
     transcriptArea.scrollTop = transcriptArea.scrollHeight;
+    return div;
+}
+
+// Typing animation function
+function typeMessage(element, text, speed = 100) {
+    const words = text.split(' ');
+    let wordIndex = 0;
+    
+    // Add cursor
+    const cursor = document.createElement('span');
+    cursor.className = 'typing-cursor';
+    element.appendChild(cursor);
+    
+    // Check if user has scrolled up
+    const isScrolledToBottom = () => {
+        const threshold = 50; // pixels from bottom
+        return transcriptArea.scrollHeight - transcriptArea.scrollTop - transcriptArea.clientHeight < threshold;
+    };
+    
+    const typeWord = () => {
+        if (wordIndex < words.length) {
+            // Remove cursor temporarily
+            if (cursor.parentNode) {
+                cursor.remove();
+            }
+            
+            // Add word
+            if (wordIndex > 0) {
+                element.textContent += ' ';
+            }
+            element.textContent += words[wordIndex];
+            
+            // Add cursor back
+            element.appendChild(cursor);
+            
+            wordIndex++;
+            
+            // Only auto-scroll if user hasn't scrolled up
+            if (isScrolledToBottom()) {
+                transcriptArea.scrollTop = transcriptArea.scrollHeight;
+            }
+            
+            setTimeout(typeWord, speed);
+        } else {
+            // Remove cursor when done
+            if (cursor.parentNode) {
+                cursor.remove();
+            }
+        }
+    };
+    
+    typeWord();
 }
 
 // =====================
